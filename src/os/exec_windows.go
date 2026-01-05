@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"syscall"
 	"time"
+	_ "unsafe"
 )
 
 // Note that Process.handle is never nil because Windows always requires
@@ -49,8 +50,21 @@ func (p *Process) wait() (ps *ProcessState, err error) {
 	// than statusDone.
 	p.doRelease(statusReleased)
 
+	maj, _, _ := rtlGetNtVersionNumbers()
+	if maj < 10 {
+		// NOTE(brainman): It seems that sometimes process is not dead
+		// when WaitForSingleObject returns. But we do not know any
+		// other way to wait for it. Sleeping for a while seems to do
+		// the trick sometimes.
+		// See https://golang.org/issue/25965 for details.
+		time.Sleep(5 * time.Millisecond)
+	}
+
 	return &ProcessState{p.Pid, syscall.WaitStatus{ExitCode: ec}, &u}, nil
 }
+
+//go:linkname rtlGetNtVersionNumbers syscall.rtlGetNtVersionNumbers
+func rtlGetNtVersionNumbers() (major, minor, build uint32)
 
 func (p *Process) signal(sig Signal) error {
 	handle, status := p.handleTransientAcquire()
