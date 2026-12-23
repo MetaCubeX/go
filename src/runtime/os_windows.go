@@ -285,6 +285,9 @@ func windows_QueryPerformanceFrequency() int64 {
 //
 //go:nosplit
 func nanotime1() int64 {
+	if _QueryInterruptTimePrecise == nil {
+		return nanotimeQPC()
+	}
 	gp := getg()
 	if gp == nil || gp.m == nil || gp.m.profilehz == 0 || gp.m.libcallsp != 0 {
 		return nanotime2()
@@ -325,12 +328,11 @@ func loadOptionalSyscalls() {
 	// but it is not exported from kernel32.dll on every architecture.
 	// Resolve it before schedinit calls nanotime to initialize the clocks.
 	realtime := windowsLoadSystemLib([]byte("api-ms-win-core-realtime-l1-1-1.dll\000"))
-	if realtime == 0 {
-		throw("could not load realtime API set")
+	if realtime != 0 {
+		_QueryInterruptTimePrecise = windowsFindfunc(realtime, []byte("QueryInterruptTimePrecise\000"))
 	}
-	_QueryInterruptTimePrecise = windowsFindfunc(realtime, []byte("QueryInterruptTimePrecise\000"))
 	if _QueryInterruptTimePrecise == nil {
-		throw("QueryInterruptTimePrecise not found")
+		initQPC()
 	}
 
 	var advapi32dll = []byte("advapi32.dll\000")
