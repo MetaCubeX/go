@@ -476,7 +476,7 @@ func StartProcess(argv0 string, argv []string, attr *ProcAttr) (pid int, handle 
 
 	// Note: process attributes are documented at
 	// https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute
-	procAttrList, err := newProcThreadAttributeList(10)
+	procAttrList, err := newProcThreadAttributeList(8)
 	if err != nil {
 		return 0, 0, err
 	}
