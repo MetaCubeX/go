@@ -18,7 +18,11 @@ func dupSocket(h syscall.Handle) (syscall.Handle, error) {
 	if err != nil {
 		return 0, err
 	}
-	return windows.WSASocket(-1, -1, -1, &info, 0, windows.WSA_FLAG_OVERLAPPED|windows.WSA_FLAG_NO_HANDLE_INHERIT)
+	s, err := windows.WSASocket(-1, -1, -1, &info, 0, windows.WSA_FLAG_OVERLAPPED)
+	if err == nil {
+		syscall.CloseOnExec(s)
+	}
+	return s, err
 }
 
 func dupFileSocket(f *os.File) (syscall.Handle, error) {
