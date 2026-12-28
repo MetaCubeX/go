@@ -568,6 +568,12 @@ func (fd *FD) getFileCompletionModes() (uint32, error) {
 	return info.Flags, err
 }
 
+// Before Windows 8, truncated datagrams can lose their completion notification.
+var canSkipDatagramCompletion = sync.OnceValue(func() bool {
+	major, minor, _ := windows.Version()
+	return major > 6 || major == 6 && minor >= 2
+})
+
 // setFileCompletionModes enables completion notification optimizations and returns
 // the requested modes on success, or zero if the request fails.
 func (fd *FD) setFileCompletionModes() uint32 {
@@ -577,6 +583,9 @@ func (fd *FD) setFileCompletionModes() uint32 {
 	modes := uint8(syscall.FILE_SKIP_SET_EVENT_ON_HANDLE)
 	if canSkipCompletionPortOnSuccess(fd.Sysfd, fd.kind == kindNet) {
 		modes |= syscall.FILE_SKIP_COMPLETION_PORT_ON_SUCCESS
+	}
+	if fd.kind == kindNet && !fd.IsStream && !canSkipDatagramCompletion() {
+		modes &^= syscall.FILE_SKIP_COMPLETION_PORT_ON_SUCCESS
 	}
 	if syscall.SetFileCompletionNotificationModes(fd.Sysfd, modes) != nil {
 		// Retain the default policy of waiting for an inline-success packet
